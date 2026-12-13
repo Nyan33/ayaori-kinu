@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Exercise the installed package through different host processes.
+cmake_minimum_required(VERSION 3.25)
+foreach(arg IN ITEMS host synth trim patch scratch)
+  if(NOT IS_ABSOLUTE "${${arg}}")
+    message(FATAL_ERROR "Pass an absolute path for ${arg}")
+  endif()
+endforeach()
+
+function(run out)
+  execute_process(COMMAND "${host}" ${ARGN}
+    RESULT_VARIABLE status OUTPUT_VARIABLE result ERROR_VARIABLE err
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT status STREQUAL "0")
+    message(FATAL_ERROR "ayplug failed: ${err}")
+  endif()
+  set("${out}" "${result}" PARENT_SCOPE)
+endfunction()
+
+string(RANDOM LENGTH 16 next)
+set(dir "${scratch}/demo-${next}")
+file(MAKE_DIRECTORY "${dir}")
+file(STRINGS "${synth}.sha256" a LIMIT_COUNT 1)
+file(STRINGS "${trim}.sha256" b LIMIT_COUNT 1)
+run(info probe "${synth}" "${a}")
+if(NOT info MATCHES "org.ayaori.kinu .* 0 -> 2 media=1 MIDI=1")
+  message(FATAL_ERROR "Wrong descriptor: ${info}")
+endif()
+run(key import "${dir}" "${patch}")
+file(SHA256 "${patch}" digest)
+if(NOT key STREQUAL digest)
+  message(FATAL_ERROR "Imported bank changed")
+endif()
+
+set(render render "${synth}" "${a}" "${trim}" "${b}")
+run(first ${render} "${dir}/first.wav" --project "${dir}" --bank source "${key}"
+  --set source 103 29.5 --save "${dir}/song.aypair")
+set(recall --project "${dir}" --load "${dir}/song.aypair")
+run(second ${render} "${dir}/reopened.wav" ${recall})
+run(moved ${render} "${dir}/macro.wav" ${recall} --at 48001 source 105 85 --at 96001 source 106 23)
+file(SHA256 "${dir}/first.wav" firstHash)
+file(SHA256 "${dir}/reopened.wav" secondHash)
+file(SHA256 "${dir}/macro.wav" editedHash)
+file(SIZE "${dir}/first.wav" bytes)
+if(NOT bytes EQUAL 816044 OR NOT firstHash STREQUAL secondHash OR firstHash STREQUAL editedHash OR
+   NOT first MATCHES "204000 stereo frames at 48000 Hz" OR first MATCHES "silent")
+  message(FATAL_ERROR "Unexpected audio, recall or automation: ${first}; ${second}; ${moved}")
+endif()
+message(STATUS "${first}; recalled identically; automation changed the audio")
+message(STATUS "Listen: ${dir}/macro.wav")

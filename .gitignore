@@ -1,0 +1,6 @@
+build*/
+*.wav
+*.aypair
+*.ayplug/
+*.ayplug.sha256
+__pycache__/

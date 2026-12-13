@@ -1,0 +1,55 @@
+name: Kinu Windows x64
+on:
+  push:
+    branches: [main, 'integration/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check out the native SDK and its reference host
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: de7101030157652eaa97f754b31d0857cce4505e
+          path: deps/sdk
+          persist-credentials: false
+      - name: Check out the independent Studio comparison engine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nyan33/ayaori
+          ref: 40bc4898080b603d0215b8ec3ef57ff35f54f9c2
+          path: deps/studio
+          persist-credentials: false
+      - name: Build module, factory sounds and reference host
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 "-DKINU_SDK=$PWD/deps/sdk" "-DKINU_STUDIO=$PWD/deps/studio"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Release --no-tests=error --output-on-failure --verbose
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage a clean .ayplug directory, presets and matching source
+        run: python -B tools/stage.py build/Release/Kinu.ayplug build/Presets deps/sdk out --target windows-x86_64
+      - name: Open and render the staged package, then recall it in a fresh process
+        shell: pwsh
+        run: |
+          cmake "-Dhost=$PWD/build/sdk/Release/ayplug.exe" "-Dsynth=$PWD/out/Kinu.ayplug" "-Dtrim=$PWD/build/sdk/examples/Release/Trim.ayplug" "-Dpatch=$PWD/out/Presets/Crosswind.kinu" "-Dscratch=$PWD/proof" -P tests/cli.cmake
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Keep the tested native package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Kinu-windows-x64.ayplug
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
