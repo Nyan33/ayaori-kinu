@@ -2,34 +2,37 @@
 
 Kinu is a 24-voice instrument for [Ayaori’s native plug-in format](https://github.com/Nyan33/ayaori-plugin-sdk).
 Blend two wavetables, substitute your own recordings, or keep one of each.
-A portable `.kinu` sound carries both sources, their loop points, the modulation
-matrix and the instrument’s own effects.
+The [factory library](docs/factory.md) includes **100 new sounds plus
+eight classics**. Try Maple Grand, Tine and Timber, a picked electric bass,
+the 808s or a slow pad. Each new sound has four performance
+macros for brightness, balance, texture and spread.
 
-**Already using [Ayaori Studio](https://github.com/Nyan33/ayaori)?** The editor
-and instrument are built in. There is nothing to install to open an existing
-song. On a track with Kinu, press **F9 → Instrument → Edit Kinu**, then use
-the folder on the right of the page tabs to open `Presets/Crosswind.kinu`.
-Try Macro 1 to open the filter and Macro 3 to move the next note’s attack.
+## Install the external instrument
 
-![Studio’s built-in Kinu editor with two loaded recordings](docs/studio-editor.png)
+1. Download the Windows x64 ZIP from [Releases](https://github.com/Nyan33/ayaori-kinu/releases)
+   when available. Pre-release builds are under
+   [Windows x64 → Artifacts](https://github.com/Nyan33/ayaori-kinu/actions/workflows/build.yml).
+   An Actions download wraps the platform ZIP and its checksum.
+2. Extract the platform ZIP. Keep `Kinu.ayplug/` intact, including
+   `manifest.json`, the module, `Presets/` and `media/`. Keep its neighboring
+   `Kinu.ayplug.sha256`. Windows needs the
+   [Microsoft C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+3. Add the parent folder to a compatible [Ayaori Studio](https://github.com/Nyan33/ayaori)
+   build. Add the external Kinu instrument, open its parameter window,
+   choose **Factory**, then select a `.aypreset`. A host with AYP3 factory
+   support is required. If the **Factory** button is absent, update the host;
+   dragging a descriptor into an older built-in editor is not equivalent.
 
-*The running Studio editor, not a window supplied by the plug-in.* This
-repository builds a separate **AyPlug ABI 2** module for compatible hosts.
-Studio currently catalogs external AyPlug packages but does not execute this
-module. It is not VST, a standalone executable, or the older chip-host ABI.
+Kinu is an **AyPlug ABI 2** module, not a VST or standalone application.
+The ZIP also contains the matching Kinu and SDK sources. This instrument
+does not overwrite old project settings or install anything in Studio.
 
-## What to download
+![Classic Kinu editor in the original Studio build](docs/studio-editor.png)
 
-Open a successful [Windows x64 build](https://github.com/Nyan33/ayaori-kinu/actions/workflows/build.yml).
-Download **Kinu-windows-x64.ayplug** from Artifacts and extract the ZIP.
-
-- Keep `Kinu.ayplug/` intact. It contains the module and its manifest.
-  The neighbouring `Kinu.ayplug.sha256` pins the module bytes.
-- `Presets/` holds seven Studio sounds plus **Crosswind**, a looping stereo
-  pluck layered with a wavetable. These also open in the built-in editor.
-- `Kinu-source.zip` and `AyaoriSDK-source.zip` contain the matching sources.
-  The SDK reference host is a build tool, not bundled as another executable.
-  Windows needs the [Microsoft C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+*Historical Studio editor, not a custom editor shipped by the external module.*
+Existing songs with built-in Kinu use a different instrument ID. The old
+`.kinu` format stores the two sources, loop points, modulation matrix and
+FX. The new `.aypreset` references the matching bank by digest.
 
 Load native code only from a build you trust. A checksum distributed next to
 a file can detect changes but does not authenticate its publisher.
@@ -42,7 +45,7 @@ place the unpacked SDK sources in `../ayaori-plugin-sdk`, or fetch this pin:
 
 ~~~sh
 git clone https://github.com/Nyan33/ayaori-plugin-sdk.git ../ayaori-plugin-sdk
-git -C ../ayaori-plugin-sdk checkout --detach de7101030157652eaa97f754b31d0857cce4505e
+git -C ../ayaori-plugin-sdk checkout --detach 12a94ca7a45fdad83fcd5638ef783a53709d3899
 ~~~
 
 **Windows**, PowerShell with Visual Studio 2022 and the x64 C++ tools:
@@ -67,7 +70,8 @@ Open the **Listen** path printed by the last command. The SDK host plays two
 bars through Kinu → Trim, saves the pair, starts a new process and compares
 the two WAVs byte for byte. `macro.wav` moves two controls during the phrase.
 The package itself is `build/Release/Kinu.ayplug` on Visual Studio or
-`build/Kinu.ayplug` on Ninja. The presets go in `build/Presets`.
+`build/Kinu.ayplug` on Ninja. The eight legacy test banks go in `build/Presets`.
+Use the [packaging step](docs/factory.md#releasing) for the full library.
 
 If you already installed the SDK, use `-DCMAKE_PREFIX_PATH=<install-prefix>`
 instead of `-DKINU_SDK=...`. This builds the module and presets without the
@@ -116,8 +120,8 @@ delay, reverb or compressor. This does not alter a track’s mixer inserts.
 
 MIDI notes and semitone-linear pitch glides use a channel and a placement ID.
 The module supports 24 voices, preferring to steal a release tail before a
-held key. ABI 2 has no per-note pan or volume glide and no editor interface.
-Those richer expression lanes and the graphical editor stay in Studio.
+held key. This module does not implement per-note pan or volume glide, or
+the optional SDK editor extension. Use Studio’s parameter window for Factory.
 A `.ayaori` song is **not** a `.kinu` bank.
 
 ## Android ARM64, local cross-build only

@@ -20,7 +20,7 @@ Ayaori or its SDK.
 - The [editor screenshot](https://github.com/Nyan33/ayaori/blob/40bc4898080b603d0215b8ec3ef57ff35f54f9c2/docs/screenshots/kinu.png)
   is a real Qt offscreen capture of Studio on Linux. It shows the built-in
   editor, not an additional graphical runtime for this package.
-- [Ayaori Native SDK 2](https://github.com/Nyan33/ayaori-plugin-sdk/tree/de7101030157652eaa97f754b31d0857cce4505e)
+- [Ayaori Native SDK 2.2.0](https://github.com/Nyan33/ayaori-plugin-sdk/tree/12a94ca7a45fdad83fcd5638ef783a53709d3899)
   supplies the C ABI, manifest writer, loader and reference host. The glibc
   counter in `tests/realtime.cpp` is adapted from its allocation test.
 - `src/` supplies Kinu’s ABI 2 adapter and live MIDI voice scheduler.
@@ -28,11 +28,17 @@ Ayaori or its SDK.
   Crosswind’s stereo source from first principles. No external recordings,
   sample library or vendor software are distributed.
 
+- The 100 new factory banks in `presets/` use original synthesis recipes
+  in `tools/design/`. No commercial presets, samples, recorded performers
+  or vendor binaries were used. The Classic folder wraps the original
+  eight banks without rewriting them. All are distributed under this
+  repository’s GPL-3.0-only terms.
+
 ## Guarding existing songs
 
 Studio’s built-in ID remains `kinu`. The native package is separately
 identified as `org.ayaori.kinu`; it does not shadow a project instrument.
-The built-in remains bundled, with no runtime download. Keep changes to
+Older built-in projects keep their own instrument identity. Keep changes to
 the shared DSP in sync: edit the common implementation once, update both
 trees from it, advance the reviewed reference pin and run the checks below.
 Do not maintain a second imitation of the oscillator or patch reader.
