@@ -50,6 +50,15 @@ def source_tree(repo,commit):
     return checked_tree(repo,commit,tree)
 
 
+def exact_license(src,commit,sdk,sdk_commit):
+    # Checkout text filters can give the same tracked LICENSE different EOLs
+    # on Windows. Compare the immutable blobs; ship the exact Kinu blob bytes.
+    license_bytes=git(src,"show",f"{commit}:LICENSE")
+    need(git(sdk,"show",f"{sdk_commit}:LICENSE")==license_bytes,
+         "SDK license changed: review both licenses and notices")
+    return license_bytes
+
+
 class Bundle:
     def __init__(self,src,sdk,*,preview=False):
         self.preview=preview
@@ -80,9 +89,8 @@ class Bundle:
             "  cmake --build build --config Release --parallel 3\n"
             "Factory assets are in presets/ and the recipes in tools/design/. See README.md and ORIGIN.md.\n"
         ).encode()
-        self.docs={name:(self.src/name).read_bytes() for name in PACK_DOCS}
-        sdk_license=(self.sdk/"LICENSE").read_bytes()
-        need(sdk_license==self.docs["LICENSE"],"SDK license changed: review both licenses and notices")
+        self.docs={name:(self.src/name).read_bytes() for name in PACK_DOCS if name!="LICENSE"}
+        self.docs["LICENSE"]=exact_license(self.src,self.commit,self.sdk,self.sdk_commit)
         self.docs.update({"SOURCE.txt":self.source_links,
                           "Kinu.ayplug/LICENSE":self.docs["LICENSE"],
                           "Kinu.ayplug/SOURCE.txt":self.source_links,

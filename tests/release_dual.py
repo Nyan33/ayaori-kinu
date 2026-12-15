@@ -129,6 +129,31 @@ class DualReleaseTest(unittest.TestCase):
             d.ci_context(self.ctx)
         ref.assert_not_called()
 
+    def commit_license(self,name,raw):
+        repo=self.root/name
+        repo.mkdir()
+        d.git(repo,"init","-q")
+        d.git(repo,"config","core.autocrlf","false")
+        (repo/"LICENSE").write_bytes(raw)
+        d.git(repo,"add","LICENSE")
+        d.git(repo,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture")
+        return repo,d.revision(repo)
+
+    def test_exact_license_ignores_checkout_crlf_and_preserves_committed_bytes(self):
+        raw=b"Test license\nexact clauses\n"
+        src,commit=self.commit_license("app",raw)
+        sdk,sdk_commit=self.commit_license("sdk",raw)
+        d.git(sdk,"config","core.autocrlf","true")
+        (sdk/"LICENSE").write_bytes(raw.replace(b"\n",b"\r\n"))
+        self.assertNotEqual((src/"LICENSE").read_bytes(),(sdk/"LICENSE").read_bytes())
+        self.assertEqual(d.exact_license(src,commit,sdk,sdk_commit),raw)
+
+    def test_exact_license_rejects_different_committed_text(self):
+        src,commit=self.commit_license("app",b"Test license\nclause A\n")
+        sdk,sdk_commit=self.commit_license("sdk",b"Test license\nclause B\n")
+        with self.assertRaisesRegex(ValueError,"SDK license changed"):
+            d.exact_license(src,commit,sdk,sdk_commit)
+
     def test_future_cmake_version_names_both_platforms_without_a_tag(self):
         src=self.root/"fixture-source"
         src.mkdir()
