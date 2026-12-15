@@ -1,0 +1,137 @@
+name: Kinu v1.0.0 Linux x64
+on:
+  workflow_dispatch:
+    inputs:
+      attach_linux:
+        description: Append outputs from an already successful verify-only run
+        type: boolean
+        default: false
+      verify_run_id:
+        description: Completed Linux verify-only run ID (attach only)
+        type: string
+        required: false
+      archive_sha:
+        description: Verified Linux installer ZIP SHA-256 (attach only)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# Release, sources and existing Windows assets are pinned by tools/linux_v1_0.py.
+# There is no new release, new tag, branch, replacement, or Windows build here.
+env:
+  TAG_COMMIT: 01a1581c63cfc2de9076897e37c0fc1d8ee899af
+  SDK_COMMIT: 12a94ca7a45fdad83fcd5638ef783a53709d3899
+
+jobs:
+  verify:
+    if: github.repository == 'Nyan33/ayaori-kinu' && github.ref == 'refs/heads/main' && inputs.attach_linux == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Fetch the pipeline code from this main commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: pipeline
+          persist-credentials: false
+      - name: Fetch the actual v1.0.0 release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/v1.0.0
+          path: plugin-source
+          persist-credentials: false
+      - name: Fetch the published SDK 2.2 source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: ${{ env.SDK_COMMIT }}
+          path: reference-sdk
+          persist-credentials: false
+      - name: Fetch the independent Studio comparison engine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nyan33/ayaori
+          ref: 40bc4898080b603d0215b8ec3ef57ff35f54f9c2
+          path: reference-studio
+          persist-credentials: false
+      - name: Verify the tag, source trees, existing release and Windows assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == x86_64 ]]
+          [[ "$(git -C plugin-source rev-parse HEAD)" == "$TAG_COMMIT" ]]
+          [[ "$(git -C reference-sdk rev-parse HEAD)" == "$SDK_COMMIT" ]]
+          [[ "$(git -C reference-studio rev-parse 'HEAD^{tree}')" == 07add0117b70ae83cc1dc4f73fe84345be575897 ]]
+          python3 -B pipeline/tools/linux_v1_0.py preflight
+      - name: Build and verify Linux and the independent Studio audio engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B pipeline/tests/linux_v1_0.py
+          cmake -S plugin-source -B build -G Ninja -DKINU_SDK="$PWD/reference-sdk" -DKINU_STUDIO="$PWD/reference-studio" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 3
+          ctest --test-dir build --output-on-failure --no-tests=error
+          python3 -B plugin-source/tests/factory_package.py -v
+      - name: Verify the final installable ZIP, source links, and recall 108 factory sounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B plugin-source/tools/stage.py build/Kinu.ayplug reference-sdk staged --target linux-x86_64 --dist full-archive --extracted unpacked-full
+          python3 -B pipeline/tools/linux_v1_0.py prepare --archive full-archive --out dist --unpack unpacked-final
+          build/kinu_factory_host proof "$PWD/unpacked-final/Kinu.ayplug"
+          cmake "-Dhost=$PWD/build/sdk/ayplug" "-Dsynth=$PWD/unpacked-final/Kinu.ayplug" "-Dtrim=$PWD/build/sdk/examples/Trim.ayplug" "-Dpatch=$PWD/build/Presets/Crosswind.kinu" "-Dscratch=$PWD/proof" -P plugin-source/tests/cli.cmake
+      - name: Keep the verified Linux installer, checksum and source links
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kinu-linux-x64-${{ github.run_id }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  attach:
+    if: github.repository == 'Nyan33/ayaori-kinu' && github.ref == 'refs/heads/main' && inputs.attach_linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: kinu-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERIFIED_RUN: ${{ inputs.verify_run_id }}
+      VERIFIED_ARCHIVE_SHA: ${{ inputs.archive_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: pipeline
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/v1.0.0
+          path: plugin-source
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: ${{ env.SDK_COMMIT }}
+          path: reference-sdk
+          persist-credentials: false
+      - name: Require this main, an earlier verify-only run and unchanged tag and release
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pipeline/tools/linux_v1_0.py guard
+      - name: Download the already verified Linux build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.guard.outputs.artifact_name }}
+          run-id: ${{ steps.guard.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify and append the new Linux files without replacing any asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B pipeline/tools/linux_v1_0.py attach --out dist
