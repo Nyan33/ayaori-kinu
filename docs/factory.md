@@ -81,10 +81,14 @@ before accepting a regenerated bank. Runtime assets are the committed ones.
 The workflow creates a Windows ZIP on ordinary pushes and pull requests.
 Both `.github/workflows/build.yml` and `tools/stage.py` pin the same
 published SDK 2.2 revision. Its own AYP3 reader validates every factory
-sound on the Windows runner. Do not tag until the SDK release, a compatible
-host and the native Windows run are verified. Pushing `v1.0.0` attaches the
-tested Windows ZIP and its checksum automatically. Existing releases are
-never replaced.
+sound on the Windows runner. Wait until the SDK release and a compatible
+host are public. Run **Publish Kinu Windows v1.0.0** from `main`, provide
+the full commit SHA and the successful corresponding push build run ID,
+and check the explicit publication switch. No ordinary push publishes
+a release. Windows Actions builds the ZIP; the manual release verifies the
+ZIP and matching source, uploads both ZIP and checksum to a draft, downloads
+both again to check their bytes, and then publishes. Existing published
+assets are never replaced.
 
 To run the same packaging and recall checks locally from a clean Git clone
 using the pinned SDK (example for Linux, not a Windows qualification):

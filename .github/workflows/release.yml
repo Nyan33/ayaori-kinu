@@ -1,0 +1,54 @@
+name: Publish Kinu Windows v1.0.0
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full current main commit SHA with green Windows build
+        required: true
+        type: string
+      windows_run_id:
+        description: Successful Windows build run ID from the same commit
+        required: true
+        type: string
+      publish_v1_0_0:
+        description: Publish verified Windows v1.0.0 ZIP and checksum
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'Nyan33/ayaori-kinu' && github.ref == 'refs/heads/main' && inputs.publish_v1_0_0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: kinu-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RELEASE_SHA: ${{ inputs.source_sha }}
+      WIN_RUN_ID: ${{ inputs.windows_run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Require this exact main and its successful native Windows build
+        id: guard
+        run: python3 -B tools/publish.py --preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.guard.outputs.artifact_name }}
+          run-id: ${{ steps.guard.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release-artifact
+      - name: Verify the built ZIP without running its executable
+        run: python3 -B tools/publish.py --check release-artifact
+      - name: Verify uploaded draft assets byte for byte and publish
+        run: python3 -B tools/publish.py --publish release-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
