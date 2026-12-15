@@ -78,17 +78,17 @@ before accepting a regenerated bank. Runtime assets are the committed ones.
 
 ## Releasing
 
-The workflow creates a Windows ZIP on ordinary pushes and pull requests.
-Both `.github/workflows/build.yml` and `tools/stage.py` pin the same
-published SDK 2.2 revision. Its own AYP3 reader validates every factory
-sound on the Windows runner. Wait until the SDK release and a compatible
-host are public. Run **Publish Kinu Windows v1.0.0** from `main`, provide
-the full commit SHA and the successful corresponding push build run ID,
-and check the explicit publication switch. No ordinary push publishes
-a release. Windows Actions builds the ZIP; the manual release verifies the
-ZIP and matching source, uploads both ZIP and checksum to a draft, downloads
-both again to check their bytes, and then publishes. Existing published
-assets are never replaced.
+Ordinary pushes and pull requests keep the Windows development build.
+The v1.0.0 Windows and Linux backfill workflows are historical and remain
+unchanged. For a new stable release, set the exact version in
+`CMakeLists.txt` and use the matching `v<version>` tag. The tag workflow
+builds and runs audio tests natively on Windows x64 and Linux x64. No
+release is published until both packages and their same-attempt native
+proofs pass, and the complete tagged Kinu and pinned SDK archives match
+their source trees. When retrying, rerun both jobs: mixed attempts are refused.
+The ZIPs do not embed source archives. SOURCE.txt,
+LICENSE and ORIGIN.md are also inside `Kinu.ayplug` so they survive installation.
+Existing release assets are never replaced.
 
 To run the same packaging and recall checks locally from a clean Git clone
 using the pinned SDK (example for Linux, not a Windows qualification):

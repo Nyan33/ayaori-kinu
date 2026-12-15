@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -15,6 +16,12 @@ from factory import install, require
 ROOT = Path(__file__).resolve().parents[1]
 SDK = "12a94ca7a45fdad83fcd5638ef783a53709d3899"
 VERSION = "1.0.0"
+
+
+def source_version(root=ROOT):
+    matches = re.findall(r"(?m)^project\(Kinu VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES", (root/"CMakeLists.txt").read_text())
+    require(len(matches) == 1, "Kinu needs one CMake release version")
+    return matches[0]
 
 
 def digest(path):
@@ -35,7 +42,7 @@ def archive(repo, dest, revision=None):
     return head
 
 
-def validate(package, target):
+def validate(package, target, *, version=VERSION):
     suffix = "dll" if target == "windows-x86_64" else "so"
     leaf = "Kinu." + suffix
     require(package.name == "Kinu.ayplug" and not package.is_symlink(), "Invalid package path")
@@ -44,7 +51,7 @@ def validate(package, target):
     meta = json.loads((package / "manifest.json").read_text(encoding="utf-8"))
     require(meta["id"] == "org.ayaori.kinu" and meta["abi"] == 2 and meta["target"] == target
             and meta["module"] == leaf and meta["role"] == "instrument"
-            and meta["version"] == VERSION, "Unexpected manifest")
+            and meta["version"] == version, "Unexpected manifest")
     pin = Path(str(package) + ".sha256")
     require(pin.read_text(encoding="ascii").strip() == digest(module) == meta["sha256"], "Module digest mismatch")
     raw = module.read_bytes()
@@ -58,11 +65,11 @@ def validate(package, target):
     return pin
 
 
-def release(output, dist, target, extracted):
+def release(output, dist, target, extracted, *, version=VERSION):
     """Archive in byte-stable order, verify, then extract for native smoke tests."""
     dist.mkdir()
     platform = "Windows-x64" if target == "windows-x86_64" else "Linux-x64"
-    dest = dist / f"Kinu-{VERSION}-{platform}.zip"
+    dest = dist / f"Kinu-{version}-{platform}.zip"
     files = sorted(f.relative_to(output).as_posix() for f in output.rglob("*") if f.is_file())
     with zipfile.ZipFile(dest, "x") as archive_file:
         for name in files:
@@ -94,12 +101,13 @@ def main():
     parser.add_argument("--extracted", type=Path, required=True)
     args = parser.parse_args()
     output = args.output.absolute()
-    pin = validate(args.package, args.target)
+    version = source_version()
+    pin = validate(args.package, args.target, version=version)
     output.mkdir()
     folder = output / "Kinu.ayplug"
     shutil.copytree(args.package, folder)
     shutil.copyfile(pin, output / pin.name)
-    validate(folder, args.target)
+    validate(folder, args.target, version=version)
     installed = install(ROOT / "presets", folder)
     for name in ("README.md", "LICENSE", "ORIGIN.md"):
         shutil.copyfile(ROOT / name, output / name)
@@ -119,7 +127,7 @@ def main():
     (output / "SHA256SUMS").write_bytes(sums.encode("ascii"))
     print(f"Kinu {head} / SDK {SDK}: {len(installed)//2} sounds; {len(files)} verified files")
     print("Module SHA-256:", pin.read_text(encoding="ascii").strip())
-    release(output, args.dist, args.target, args.extracted)
+    release(output, args.dist, args.target, args.extracted, version=version)
 
 
 if __name__ == "__main__":

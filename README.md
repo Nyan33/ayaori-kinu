@@ -9,7 +9,7 @@ macros for brightness, balance, texture and spread.
 
 ## Install the external instrument
 
-1. Download the Windows x64 ZIP from [Releases](https://github.com/Nyan33/ayaori-kinu/releases)
+1. Download the Windows or Linux x64 ZIP from [Releases](https://github.com/Nyan33/ayaori-kinu/releases)
    when available. Pre-release builds are under
    [Windows x64 → Artifacts](https://github.com/Nyan33/ayaori-kinu/actions/workflows/build.yml).
    An Actions download wraps the platform ZIP and its checksum.
@@ -24,7 +24,8 @@ macros for brightness, balance, texture and spread.
    dragging a descriptor into an older built-in editor is not equivalent.
 
 Kinu is an **AyPlug ABI 2** module, not a VST or standalone application.
-The ZIP also contains the matching Kinu and SDK sources. This instrument
+The v1.0.0 Windows ZIP contains matching Kinu and SDK sources. New slim ZIPs
+include exact source links and licensing inside `Kinu.ayplug`. This instrument
 does not overwrite old project settings or install anything in Studio.
 
 ![Classic Kinu editor in the original Studio build](docs/studio-editor.png)
